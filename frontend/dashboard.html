@@ -151,7 +151,7 @@
 
     /* ================= FETCH DASHBOARD DATA ================= */
 
-    fetch(`https://hospital-management-system-gbr9.onrender.com/api/dashboard/${user.role}/${user.id}`, {
+    fetch(`/api/dashboard/${user.role}/${user.id}`, {
       headers: {
         Authorization: `Bearer ${token}`
       }

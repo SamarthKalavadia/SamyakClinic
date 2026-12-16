@@ -10,7 +10,7 @@ module.exports = async (email, token, host) => {
   console.log(`📧 [sendActivation] Starting activation email send to: ${email}`);
   
   // Construct activation link using request host or FRONTEND_URL as fallback
-  let baseUrl = process.env.FRONTEND_URL;
+  let baseUrl = process.env.FRONTEND_URL || "https://samyak-ayurvedic-clinic.vercel.app";
   if (host && (host.includes("localhost") || host.includes("127.0.0.1"))) {
     baseUrl = `http://${host}`;
   }

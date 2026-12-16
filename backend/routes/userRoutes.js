@@ -8,6 +8,7 @@ const Doctor = require("../models/Doctor");
 const Appointment = require("../models/Appointment");
 const Prescription = require("../models/Prescription");
 const auth = require('../middleware/auth');
+const { runInBackground } = require('../utils/background');
 
 const router = express.Router();
 
@@ -186,14 +187,14 @@ router.post("/register-init", async (req, res) => {
     });
 
     // 2. Execute background task for OTP email
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendOtp = require("../utils/sendOtp");
         await sendOtp(email, otp);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send OTP email to ${email}:`, e);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -595,14 +596,14 @@ router.post("/invite", auth, async (req, res) => {
     if (!isPlaceholder) {
       const host = req.headers.host; // Capture host from request object
       // Wrapped in non-blocking async scope
-      (async () => {
+      runInBackground(async () => {
         try {
           const sendActivation = require('../utils/sendActivation');
           await sendActivation(finalEmail, token, host);
         } catch (e) {
           console.error(`[BG_TASK_ERROR] Failed to send activation email to ${finalEmail}:`, e);
         }
-      })();
+      });
     }
 
   } catch (e) {
@@ -658,14 +659,14 @@ router.put("/update-email/:id", auth, async (req, res) => {
     });
 
     // 2. Send invitation email in background (non-blocking)
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendActivation = require('../utils/sendActivation');
         await sendActivation(email, token, req.headers.host);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send activation email to ${email}:`, e);
       }
-    })();
+    });
 
   } catch (e) {
     console.error(e);
@@ -694,14 +695,14 @@ router.post("/resend-activation", auth, async (req, res) => {
     res.json({ success: true, message: "Activation email is being resent" });
 
     // 2. Send activation email in background (non-blocking)
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendActivation = require('../utils/sendActivation');
         await sendActivation(email, token, req.headers.host);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to resend activation email to ${email}:`, e);
       }
-    })();
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, message: "Server error" });
@@ -728,14 +729,14 @@ router.post("/send-activation-otp", async (req, res) => {
     res.json({ success: true, message: "OTP is being sent to your email." });
 
     // 2. Send OTP email in background (non-blocking)
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendOtp = require("../utils/sendOtp");
         await sendOtp(email, otp);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send activation OTP to ${email}:`, e);
       }
-    })();
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, message: "Server error" });
@@ -858,14 +859,14 @@ router.post("/profile/request-otp", auth, async (req, res) => {
     res.json({ success: true, message: "OTP is being sent to your email" });
 
     // 2. Send OTP email in background (non-blocking)
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendOtp = require("../utils/sendOtp");
         await sendOtp(user.email, otp);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send profile OTP to ${user.email}:`, e);
       }
-    })();
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, message: "Server error" });
@@ -938,14 +939,14 @@ router.post("/forgot-password", async (req, res) => {
     res.json({ success: true, message: "OTP is being sent to your email" });
 
     // 2. Send OTP email in background
-    (async () => {
+    runInBackground(async () => {
       try {
         const sendOtp = require("../utils/sendOtp");
         await sendOtp(user.email, otp);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send forgot-password OTP to ${user.email}:`, e);
       }
-    })();
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ success: false, message: "Server error" });
@@ -1006,6 +1007,8 @@ router.get("/test-email-diagnostic", async (req, res) => {
       error: error.message,
       stack: error.stack,
       diagnostics: {
+        SENDGRID_CONFIGURED: Boolean(process.env.SENDGRID_API_KEY && !process.env.SENDGRID_API_KEY.includes("xxxx")),
+        SENDGRID_FROM_EMAIL: process.env.SENDGRID_FROM_EMAIL || "NOT SET",
         EMAIL_USER: process.env.EMAIL_USER ? `${process.env.EMAIL_USER.substring(0, 4)}***@${process.env.EMAIL_USER.split('@')[1]}` : "NOT SET",
         EMAIL_PASS_LENGTH: process.env.EMAIL_PASS ? process.env.EMAIL_PASS.length : 0,
         EMAIL_PASS_IS_PLACEHOLDER: process.env.EMAIL_PASS === "your-app-password",

@@ -6,6 +6,7 @@ const auth = require("../middleware/auth");
 const jwt = require("jsonwebtoken");
 
 const transporter = require("../utils/email");
+const { runInBackground } = require("../utils/background");
 
 // GET /api/appointments/slots?date=YYYY-MM-DD - Get booked slots for a date
 // GET /api/appointments/slots?date=YYYY-MM-DD
@@ -208,7 +209,7 @@ router.post("/", auth, async (req, res) => {
     // ------------------------------------------
     // SEND EMAILS AS BACKGROUND TASKS
     // ------------------------------------------
-    (async () => {
+    runInBackground(async () => {
       try {
         // 1. Patient Confirmation
         if (targetUser.email) {
@@ -302,7 +303,7 @@ router.post("/", auth, async (req, res) => {
       } catch (bgError) {
         console.error("[BG_TASK_ERROR] Appointment confirmation failed:", bgError.message);
       }
-    })();
+    });
 
   } catch (err) {
     console.error(err);
@@ -578,7 +579,7 @@ router.delete("/:id", auth, async (req, res) => {
     });
 
     // 📩 Send Emails (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -618,7 +619,7 @@ router.delete("/:id", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Cancellation notification failed:", bgErr.message);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -678,7 +679,7 @@ router.put("/:id/reschedule", auth, async (req, res) => {
     });
 
     // 📩 Send Reschedule Notification (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -698,7 +699,7 @@ router.put("/:id/reschedule", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Reschedule notification failed:", bgErr.message);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -734,7 +735,7 @@ router.patch("/:id/approve", auth, async (req, res) => {
     });
 
     // 📩 Send Confirmation Email (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -772,7 +773,7 @@ router.patch("/:id/approve", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Approval notification failed:", bgErr.message);
       }
-    })();
+    });
 
   } catch (err) {
     console.error(err);
@@ -812,7 +813,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
     });
 
     // 📩 Send Email Notification (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -853,7 +854,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Rejection notification failed:", bgErr.message);
       }
-    })();
+    });
 
   } catch (err) {
     console.error(err);
@@ -897,7 +898,7 @@ router.get("/action/approve", async (req, res) => {
     await appt.save();
 
     // Notify Patient (Background)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -917,7 +918,7 @@ router.get("/action/approve", async (req, res) => {
       } catch (e) {
         console.error("[BG_TASK_ERROR] Mail failed in action approve link:", e.message);
       }
-    })();
+    });
 
     res.send(`
       <div style="font-family:sans-serif; text-align:center; padding:50px; background:#f9fbf9; min-height:100vh;">
@@ -962,7 +963,7 @@ router.get("/action/reject", async (req, res) => {
     await appt.save();
 
     // Notify Patient (Background)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -976,7 +977,7 @@ router.get("/action/reject", async (req, res) => {
       } catch (e) {
         console.error("[BG_TASK_ERROR] Mail failed in action reject link:", e.message);
       }
-    })();
+    });
 
     res.send(`
       <div style="font-family:sans-serif; text-align:center; padding:50px;">

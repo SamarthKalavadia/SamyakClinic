@@ -23,9 +23,10 @@ async function generatePrescriptionPDF(data) {
   const darkText = "#2c3e50";
   const borderColor = "#dceae2";
 
-  // Assets
-  const logoRelPath = path.join('..', '..', 'frontend', 'assets', 'logo.png');
-  const logoPath = path.resolve(__dirname, logoRelPath);
+  // Assets (check backend/assets first for serverless bundling, then frontend/assets)
+  const localLogoPath = path.resolve(__dirname, '..', 'assets', 'logo.png');
+  const frontendLogoPath = path.resolve(__dirname, '..', '..', 'frontend', 'assets', 'logo.png');
+  const logoPath = fs.existsSync(localLogoPath) ? localLogoPath : frontendLogoPath;
 
   // --- HELPER: Draw Logo Image ---
   const drawLogo = (centerX, centerY, size, op = 1, forceCircle = false) => {

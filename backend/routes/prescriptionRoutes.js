@@ -4,8 +4,10 @@ const Prescription = require('../models/Prescription');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const mongoose = require('mongoose');
+const { runInBackground } = require('../utils/background');
 const Medicine = require('../models/Medicine');
 const {
   generatePrescriptionPDF
@@ -72,9 +74,11 @@ async function processPrescriptionDelivery(prescriptionId) {
     doctor
   });
 
-  // 2. Save PDF to local storage for patient download
+  // 2. Save PDF to writable storage (/tmp on Vercel, local uploads/ otherwise)
   const fileName = `Prescription_${prescriptionId}.pdf`;
-  const uploadDir = path.join(__dirname, '..', 'uploads', 'prescriptions');
+  const uploadDir = process.env.VERCEL
+    ? path.join(os.tmpdir(), 'prescriptions')
+    : path.join(__dirname, '..', 'uploads', 'prescriptions');
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, {
     recursive: true
   });
@@ -111,13 +115,22 @@ router.get('/:id/download', auth, async (req, res) => {
       });
     }
 
-    if (!p.pdfPath || !fs.existsSync(p.pdfPath)) {
-      return res.status(404).json({
-        message: "PDF file not found"
-      });
+    const downloadName = `Prescription_${new Date(p.createdAt).toLocaleDateString().replace(/\//g, '-')}.pdf`;
+    if (p.pdfPath && fs.existsSync(p.pdfPath)) {
+      return res.download(p.pdfPath, downloadName);
     }
 
-    res.download(p.pdfPath, `Prescription_${new Date(p.createdAt).toLocaleDateString().replace(/\//g, '-')}.pdf`);
+    // Regenerate PDF on-the-fly when ephemeral serverless storage does not have it
+    const patient = p.patientId ? await User.findById(p.patientId) : null;
+    const doctor = p.doctorId ? await User.findById(p.doctorId) : null;
+    const pdfBuffer = await generatePrescriptionPDF({
+      patient,
+      prescription: p,
+      doctor
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    return res.send(pdfBuffer);
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -221,8 +234,8 @@ router.post('/', auth, async (req, res) => {
     await session.commitTransaction();
     session.endSession();
 
-    // AUTO-DELIVERY (Silent Background Task)
-    processPrescriptionDelivery(prescription._id).catch(e => console.error("Auto-delivery failed:", e));
+    // AUTO-DELIVERY (Kept alive on Vercel via waitUntil)
+    runInBackground(() => processPrescriptionDelivery(prescription._id));
 
     res.json({
       success: true,
@@ -318,7 +331,7 @@ router.put('/:id', auth, async (req, res) => {
     session.endSession();
 
     // Re-trigger auto delivery on update
-    processPrescriptionDelivery(oldPrescription._id).catch(e => console.error("Update-delivery failed:", e));
+    runInBackground(() => processPrescriptionDelivery(oldPrescription._id));
 
     res.json({
       success: true,
@@ -354,11 +367,7 @@ router.post('/send-pdf', auth, async (req, res) => {
       message: 'Processing: Prescription is being sent to patient'
     });
 
-    setImmediate(() => {
-      processPrescriptionDelivery(prescriptionId).catch(err => {
-        console.error('Background PDF Send Error:', err);
-      });
-    });
+    runInBackground(() => processPrescriptionDelivery(prescriptionId));
 
   } catch (err) {
     console.error('PDF Trigger Error:', err);

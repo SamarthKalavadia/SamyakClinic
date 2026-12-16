@@ -2,6 +2,10 @@ const express = require("express");
 const router = express.Router();
 const passport = require("passport");
 const jwt = require("jsonwebtoken");
+const { runInBackground } = require("../utils/background");
+
+const getFrontendUrl = () =>
+  process.env.FRONTEND_URL || "https://samyak-ayurvedic-clinic.vercel.app";
 
 // START GOOGLE LOGIN
 router.get(
@@ -30,14 +34,14 @@ router.get("/google/callback", (req, res, next) => {
         if (profile.email) params.set("email", profile.email);
         if (profile.name) params.set("name", profile.name);
 
-        return res.redirect(`${process.env.FRONTEND_URL}/login.html?${params.toString()}`);
+        return res.redirect(`${getFrontendUrl()}/login.html?${params.toString()}`);
       }
 
       if (info && info.message === "NOT_A_PATIENT") {
-        return res.redirect(`${process.env.FRONTEND_URL}/login.html?error=not_patient`);
+        return res.redirect(`${getFrontendUrl()}/login.html?error=not_patient`);
       }
 
-      return res.redirect(`${process.env.FRONTEND_URL}/login.html?error=not_registered`);
+      return res.redirect(`${getFrontendUrl()}/login.html?error=not_registered`);
     }
 
     const token = jwt.sign({
@@ -57,7 +61,7 @@ router.get("/google/callback", (req, res, next) => {
     };
 
     const userParam = encodeURIComponent(JSON.stringify(smallUser));
-    return res.redirect(`${process.env.FRONTEND_URL}/patient-dashboard.html?token=${token}&user=${userParam}`);
+    return res.redirect(`${getFrontendUrl()}/patient-dashboard.html?token=${token}&user=${userParam}`);
   })(req, res, next);
 });
 
@@ -79,15 +83,15 @@ router.post("/send-otp", async (req, res) => {
     // 1. Send immediate success response
     res.json({ success: true, message: "OTP is being sent to your email" });
 
-    // 2. Send OTP email in background (non-blocking)
-    (async () => {
+    // 2. Send OTP email in background (kept alive on Vercel via waitUntil)
+    runInBackground(async () => {
       try {
         const sendOtp = require("../utils/sendOtp");
         await sendOtp(email, otp);
       } catch (e) {
         console.error(`[BG_TASK_ERROR] Failed to send Google auth OTP to ${email}:`, e);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: "Server error" });

@@ -356,7 +356,7 @@
 
         <!-- GOOGLE REGISTER -->
         <a
-          href="https://hospital-management-system-gbr9.onrender.com/api/auth/google"
+          href="/api/auth/google"
           class="google-btn"
         >
           <img
@@ -471,7 +471,7 @@
           try {
             // start registration and send OTP
             const res = await fetch(
-              "https://hospital-management-system-gbr9.onrender.com/api/users/register-init",
+              "/api/users/register-init",
               {
                 method: "POST",
                 headers: {
@@ -516,7 +516,7 @@
 
           try {
             const res = await fetch(
-              "https://hospital-management-system-gbr9.onrender.com/api/users/verify-otp",
+              "/api/users/verify-otp",
               {
                 method: "POST",
                 headers: {
@@ -574,7 +574,7 @@
 
           try {
             const res = await fetch(
-              "https://hospital-management-system-gbr9.onrender.com/api/users/resend-otp",
+              "/api/users/resend-otp",
               {
                 method: "POST",
                 headers: {

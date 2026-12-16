@@ -4,6 +4,7 @@ const Appointment = require("../models/Appointment");
 const User = require("../models/User");
 const auth = require("../middleware/auth");
 const transporter = require("../utils/email");
+const { runInBackground } = require("../utils/background");
 
 // 1️⃣ Doctor: Fetch Appointments
 // GET /api/doctor/appointments?date=YYYY-MM-DD
@@ -175,7 +176,7 @@ router.patch("/:id/approve", auth, async (req, res) => {
     });
 
     // 📩 Send Email Notification (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -220,7 +221,7 @@ router.patch("/:id/approve", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Appointment approval notification failed:", bgErr.message);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -261,7 +262,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
     });
 
     // 📩 Send Email Notification (Non-blocking background task)
-    (async () => {
+    runInBackground(async () => {
       try {
         const user = await User.findById(appt.patientId);
         if (user && user.email) {
@@ -309,7 +310,7 @@ router.patch("/:id/reject", auth, async (req, res) => {
       } catch (bgErr) {
         console.error("[BG_TASK_ERROR] Appointment rejection notification failed:", bgErr.message);
       }
-    })();
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({
